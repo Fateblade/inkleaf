@@ -91,7 +91,8 @@ export interface Selection {
 const TYPED_INTO = '.text-editor, .form-field, .xfaLayer :is(input, textarea, select, button)';
 
 export class Editor extends EventTarget {
-  tool: Tool = 'select';
+  static readonly defaultTool: Tool = 'hand';
+  tool: Tool = Editor.defaultTool;
   selection: Selection | null = null;
   /** What the Edit object tool has picked, of the page's own PDF objects. */
   objectSelection: ObjectSelection | null = null;

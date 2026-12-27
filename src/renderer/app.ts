@@ -549,7 +549,7 @@ function activate(tab: Tab | null) {
   }
 
   if (tab) {
-    editor.setTool('select');
+    editor.setTool(Editor.defaultTool);
     if (tab.scale === null) {
       // first visit: fit the width, but don't blow small pages up to poster size
       requestAnimationFrame(() => {

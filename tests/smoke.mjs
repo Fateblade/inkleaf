@@ -1949,6 +1949,7 @@ async function selectTextTest() {
   console.log('Selecting the PDF’s own text');
   const { app, win, errors } = await launch(path.join(fixtures, 'sample.pdf'));
   await waitForPages(win);
+  await win.click('#rail [data-tool="select"]');
   await win.waitForSelector('.page-text-layer span', { timeout: 10000 });
   const line = await win.evaluate(() => {
     const span = [...document.querySelectorAll('.page-text-layer span')].find((s) => s.textContent.startsWith('Invoice number'));
@@ -2010,6 +2011,7 @@ async function textMarkTest() {
   console.log('Marking the PDF’s own words');
   const { app, win, errors } = await launch(path.join(fixtures, 'sample.pdf'));
   await waitForPages(win);
+  await win.click('#rail [data-tool="select"]');
   await win.waitForSelector('.page-text-layer span', { timeout: 10000 });
   const lineOf = (start) => win.evaluate((start) => {
     const span = [...document.querySelectorAll('.page-text-layer span')].find((s) => s.textContent.startsWith(start));
@@ -5689,6 +5691,7 @@ async function shortcutsTest() {
   linesPdf(file, 2, 30);
   let { app, win, errors } = await launch(file, { profile });
   await waitForPages(win);
+  await win.click('#rail [data-tool="select"]');
   const marks = () => win.evaluate(() => { const d = window.__inkleaf.getDoc(); return d.annots(d.pages[0].id).filter((a) => a.type === 'markup').map((a) => ({ kind: a.kind, color: a.color })); });
   const tool = () => win.evaluate(() => window.__inkleaf.editor.tool);
   const selectLine = async (n) => {
@@ -5783,6 +5786,7 @@ pdf.save(sys.argv[1])
   await waitForPages(win);
   const marks = () => win.evaluate(() => { const d = window.__inkleaf.getDoc(); return d.annots(d.pages[0].id).filter((a) => a.type === 'text'); });
   const page = await win.locator('.page').first().boundingBox();
+  await win.click('#rail [data-tool="select"]');
   // double-click on the empty page, well right of centre, and type a long sentence
   await win.mouse.dblclick(page.x + page.width * 0.55, page.y + page.height * 0.2);
   const editing = await win.waitForSelector('.text-editor', { timeout: 3000 }).then(() => true).catch(() => false);
@@ -5959,6 +5963,7 @@ async function selectAcrossTest() {
   linesPdf(file);
   const { app, win, errors } = await launch(file);
   await waitForPages(win);
+  await win.click('#rail [data-tool="select"]');
   const clip = () => app.evaluate(({ clipboard }) => clipboard.readText());
   const setClip = (text) => app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text);
   const findBox = () => win.evaluate(() => {
