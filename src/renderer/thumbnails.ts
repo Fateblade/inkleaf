@@ -171,7 +171,7 @@ export class Thumbnails extends EventTarget {
       this.anchor = id;
     }
     this.markSelection();
-    this.viewer.scrollToPage(id);
+    this.viewer.jumpToPage(id);
   }
 
   selectAll() {

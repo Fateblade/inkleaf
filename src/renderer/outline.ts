@@ -160,11 +160,23 @@ export function nudgeBookmark(items: readonly OutlineItem[], id: string, key: 'u
 /** Remembered choices for the bookmarks list. */
 const FOLLOW_KEY = 'inkleaf.bookmarks-follow';
 const WRAP_KEY = 'inkleaf.bookmarks-wrap';
-function remembered(key: string): boolean {
-  try { return localStorage.getItem(key) === '1'; } catch { return false; }
+const SMOOTH_KEY = 'inkleaf.bookmarks-smooth';
+function remembered(key: string, fallback = false): boolean {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value === '1';
+  } catch { return fallback; }
 }
 function remember(key: string, on: boolean) {
   try { localStorage.setItem(key, on ? '1' : ''); } catch { /* fine: it's just not remembered */ }
+}
+
+export function smoothBookmarkScrolling(): boolean {
+  return remembered(SMOOTH_KEY, true);
+}
+
+export function setSmoothBookmarkScrolling(on: boolean) {
+  remember(SMOOTH_KEY, on);
 }
 
 /**
@@ -369,7 +381,7 @@ export class OutlinePanel {
         'aria-expanded': it.children.length ? String(open) : undefined,
         'aria-disabled': !it.pageId || doc.pageIndex(it.pageId) < 0 ? 'true' : undefined,
       }, it.title);
-      go.addEventListener('click', () => it.pageId && doc.pageIndex(it.pageId) >= 0 && this.viewer.scrollToPage(it.pageId, true, it.down));
+      go.addEventListener('click', () => it.pageId && doc.pageIndex(it.pageId) >= 0 && this.viewer.jumpToPage(it.pageId, smoothBookmarkScrolling(), it.down));
       go.addEventListener('keydown', (e) => this.onKey(e, it));
       const inside = h('button', { class: 'bm-act', title: t('Add bookmark inside'), tabindex: '-1' }, icon('corner-down-right'));
       inside.addEventListener('click', () => this.add(it));
@@ -584,7 +596,7 @@ export class OutlinePanel {
       existing: countAll(existing),
       strictness: 1,
       onShow: (candidate) => {
-        if (candidate.pageId) this.viewer.scrollToPage(candidate.pageId, true, candidate.down);
+        if (candidate.pageId) this.viewer.jumpToPage(candidate.pageId, smoothBookmarkScrolling(), candidate.down);
       },
     });
     if (!kept?.length) return;

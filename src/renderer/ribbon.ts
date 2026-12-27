@@ -305,8 +305,9 @@ const TABS: Tab[] = [
           { label: msg('Continuous scroll'), icon: 'rectangle-vertical', command: 'mode-continuous' },
           { label: msg('Two pages side by side'), icon: 'columns-2', command: 'mode-spread' },
           { label: msg('One page at a time'), icon: 'book-open', command: 'mode-single' },
+          { label: msg('Read right to left'), icon: 'arrow-right-left', command: 'reading-rtl' },
+          { label: msg('Smooth bookmark scrolling'), icon: 'bookmark', command: 'toggle-bookmark-scroll', tip: msg('Turn off to jump instantly when selecting or previewing a bookmark.') },
         ],
-        large: [{ label: msg('Read right to left'), icon: 'arrow-right-left', command: 'reading-rtl' }],
       },
       {
         label: msg('Show'),
@@ -365,6 +366,10 @@ function tooltip(b: Button): string {
 }
 
 function button(b: Button, size: 'large' | 'small'): HTMLElement {
+  if (b.command === 'toggle-bookmark-scroll') {
+    return h('label', { class: 'rb-btn rb-small', title: tooltip(b) },
+      h('input', { type: 'checkbox', 'data-command': b.command }), t(b.label));
+  }
   const el = h('button', {
     class: `rb-btn rb-${size}`,
     type: 'button',
@@ -458,6 +463,7 @@ export function createRibbon(supported: (command: string) => boolean, onChange: 
     current = id;
     write(TAB_KEY, id);
     draw();
+    onChange();
   }
 
   function setCollapsed(collapsed: boolean) {

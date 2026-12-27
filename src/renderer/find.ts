@@ -263,6 +263,7 @@ export class FindBar {
     this.updateReplaceRow();
     const view = this.viewer.views.get(m.pageId);
     if (!view) return;
+    this.viewer.jumps.record();
     if (this.viewer.mode === 'single') this.viewer.scrollToPage(m.pageId, false);
     // bring the match into the middle of the window once the page is laid out
     requestAnimationFrame(() => {

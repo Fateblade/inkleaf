@@ -3106,6 +3106,7 @@ html.mobile .lang-option.local-model > .local-progress { margin-inline-start: au
 .rb-large > .icon:last-child:not(:first-child) { width: 12px; height: 12px; margin-top: -3px; opacity: 0.6; }
 
 .rb-small { gap: 6px; height: 23px; padding: 0 8px 0 6px; white-space: nowrap; }
+.rb-small input[type="checkbox"] { margin: 0 1px; accent-color: var(--accent); cursor: pointer; }
 .rb-small > .icon { width: 16px; height: 16px; flex: none; color: var(--ink-2); }
 .rb-small[aria-pressed="true"] > .icon { color: inherit; }
 
@@ -3146,6 +3147,8 @@ html.mobile .lang-option.local-model > .local-progress { margin-inline-start: au
 .statusbar .cmd { height: 28px; min-width: 28px; }
 .statusbar .page-input { height: 24px; }
 .statusbar .save-state { height: 26px; }
+.jump-controls { display: flex; align-items: center; margin-inline-start: 6px; padding-inline-start: 6px; border-inline-start: 1px solid var(--line); }
+.jump-controls [data-menu] { font-size: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .insp-unit { color: var(--ink-3, var(--ink-2)); font-size: 12px; align-self: center; }
 
 /* Keyboard shortcuts: a list of commands, each with a key you can change */
