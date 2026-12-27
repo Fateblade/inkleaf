@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { EditorDoc } from './document';
+import { JumpHistory } from './jump-history';
 import { decorTexts } from './decor';
 import { AnnotationMode, OPS, PageViewport, pageViewport, PDFPageProxy, TextLayer } from './pdf';
 import { drawAnnot, drawAnnots, drawObjectSelection, drawSelection, Transform } from './render';
@@ -342,6 +343,7 @@ export class Viewer extends EventTarget {
   mode: ReadingMode = 'continuous';
   readonly views = new Map<string, PageView>();
   currentPageId: string | null = null;
+  readonly jumps: JumpHistory;
   private observer: IntersectionObserver;
   /** Pages in or near the viewport. Only these keep sharp canvases. */
   private near = new Set<string>();
@@ -360,6 +362,7 @@ export class Viewer extends EventTarget {
 
   constructor(readonly container: HTMLElement, readonly pagesEl: HTMLElement, private hooks: ViewerHooks) {
     super();
+    this.jumps = new JumpHistory(this);
     this.observer = new IntersectionObserver((entries) => {
       for (const e of entries) {
         const id = (e.target as HTMLElement).dataset.pageId!;
@@ -401,6 +404,7 @@ export class Viewer extends EventTarget {
   }
 
   setDoc(doc: EditorDoc | null) {
+    this.jumps.settled();
     for (const v of this.views.values()) {
       v.releaseSharp();
       this.observer.unobserve(v.el);
@@ -589,6 +593,18 @@ export class Viewer extends EventTarget {
    * top) to 1 (its bottom): where a bookmark points, or where you left off.
    */
   scrollToPage(id: string, smooth = true, down = 0) {
+    this.jumps.settled();
+    this.positionPage(id, smooth, down);
+  }
+
+  /** Explicit navigation, unlike page turns, layout changes and session restore. */
+  jumpToPage(id: string, smooth = true, down = 0) {
+    if (!this.views.has(id)) return;
+    this.jumps.record({ id, down }, smooth && this.mode !== 'single');
+    this.positionPage(id, smooth, down);
+  }
+
+  private positionPage(id: string, smooth: boolean, down: number) {
     const view = this.views.get(id);
     if (!view) return;
     const into = Math.min(1, Math.max(0, down || 0)) * view.el.offsetHeight;

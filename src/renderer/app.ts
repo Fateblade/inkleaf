@@ -7,7 +7,7 @@ import { CONVERTIBLE, type CombineRequest, type MenuCommand, type OpenedFile, ty
 import { FindBar } from './find';
 import { SearchPanel } from './search-panel';
 import { CommentsPanel, NotePopup } from './notes';
-import { OutlinePanel } from './outline';
+import { OutlinePanel, setSmoothBookmarkScrolling, smoothBookmarkScrolling } from './outline';
 import { printDocument } from './print';
 import { compressDialog, decorDialog, imagesToPdf, pdfToImages, protectDialog, ToolHost } from './tools';
 import { NO_DECOR } from './document';
@@ -145,7 +145,7 @@ async function openFromSearch(filePath: string, page: number) {
   }
   await openFileNow(opened);
   const ref = getDoc()?.pages[page];
-  if (ref) viewer.scrollToPage(ref.id);
+  if (ref) viewer.jumpToPage(ref.id);
   const words = searchPanel.words;
   if (words) findBar.open(words);
 }
@@ -393,6 +393,8 @@ function updatePager() {
   const index = doc && viewer.currentPageId ? doc.pageIndex(viewer.currentPageId) : -1;
   if (document.activeElement !== input) input.value = index >= 0 ? String(index + 1) : '';
   $('#page-count').textContent = t('of {total}', { total });
+  jumpPage.textContent = t('Page {n}', { n: Math.max(1, index + 1) });
+  updateJumpButtons();
 }
 
 // --- tab management -------------------------------------------------------------
@@ -1398,7 +1400,7 @@ const NO_DOC_NEEDED = new Set<Command>([
   'new', 'open', 'about', 'shortcuts', 'close', 'close-tab', 'new-window', 'quit', 'fullscreen', 'devtools',
   'theme-system', 'theme-light', 'theme-dark', 'images-to-pdf', 'convert-to-pdf', 'check-updates', 'default-app', 'receive-code', 'receive-file', 'toggle-autosave', 'open-backups', 'open-github', 'open-discord', 'open-reddit', 'report-problem', 'donate', 'get-started',
   'web-to-pdf', 'scan-to-pdf', 'repair', 'unlock', 'ai-settings', 'all-tools', 'language', 'terms', 'privacy', 'link-pair',
-  'app-settings', 'combine-files', 'toggle-ribbon', 'select-all',
+  'app-settings', 'combine-files', 'toggle-ribbon', 'toggle-bookmark-scroll', 'select-all',
   // a folder can be searched, or run through batch steps, before any file is open
   'search-folder', 'batch-steps',
 ]);
@@ -1617,6 +1619,9 @@ async function run(command: Command) {
     case 'remove-decor': return doc!.setDecor(NO_DECOR);
     case 'images-to-pdf': return tool(t('Couldn’t make a PDF from those pictures'), () => imagesToPdf(toolHost));
     case 'toggle-ribbon': return setLayout(!usingRibbon(), true);
+    case 'toggle-bookmark-scroll':
+      setSmoothBookmarkScrolling(!smoothBookmarkScrolling());
+      return updateRibbon();
     case 'object-filter-all':
     case 'object-filter-text':
     case 'object-filter-image':
@@ -1960,7 +1965,7 @@ const askHost = {
   doc: () => doc,
   goToPage: (target: EditorDoc, index: number) => {
     const page = target.pages[index];
-    if (target === doc && page) viewer.scrollToPage(page.id);
+    if (target === doc && page) viewer.jumpToPage(page.id);
   },
   aiSettings: async () => (await aiTools()).aiSettings(),
 };
@@ -2185,7 +2190,7 @@ editor.addEventListener('link-open', (event) => {
     toast(t('That page is no longer here.'), 'error');
     return;
   }
-  viewer.scrollToPage(page, true, target.down ?? 0);
+  viewer.jumpToPage(page, true, target.down ?? 0);
 });
 
 // --- sidebar: pages, bookmarks, comments ---------------------------------------------------------
@@ -2374,6 +2379,27 @@ NARROW.addEventListener('change', () => {
 
 const LAYOUT_KEY = 'inkleaf.layout';
 let ribbon: Ribbon | null = null;
+const jumpBack = h('button', { class: 'cmd', id: 'jump-back', title: t('Back'), 'aria-label': t('Back') }, icon('chevron-left'));
+const jumpPage = h('button', { class: 'cmd', 'data-menu': 'jump-history', 'aria-haspopup': 'menu', title: t('Page jump history') });
+const jumpForward = h('button', { class: 'cmd', id: 'jump-forward', title: t('Forward'), 'aria-label': t('Forward') }, icon('chevron-right'));
+const jumpControls = h('div', { class: 'jump-controls', dir: 'ltr' }, jumpBack, jumpPage, jumpForward);
+
+function updateJumpButtons() {
+  const { back, forward } = viewer.jumps.entries();
+  jumpBack.disabled = !back.length;
+  jumpForward.disabled = !forward.length;
+}
+
+jumpBack.addEventListener('click', () => viewer.jumps.move(-1));
+jumpForward.addEventListener('click', () => viewer.jumps.move(1));
+viewer.addEventListener('jumpchange', updateJumpButtons);
+window.addEventListener('mouseup', (event) => {
+  if (!doc || (event.button !== 3 && event.button !== 4) || document.querySelector('[aria-modal="true"], dialog[open]')) return;
+  event.preventDefault();
+  closeMenu();
+  viewer.jumps.move(event.button === 3 ? -1 : 1);
+}, true);
+
 let statusBar: HTMLElement | null = null;
 /** Where each moved control came from, to put it back for the classic layout. */
 const moved: { el: HTMLElement; parent: HTMLElement; next: Node | null }[] = [];
@@ -2422,6 +2448,7 @@ function setLayout(useRibbon: boolean, remember: boolean) {
     const [start, middle, end] = [...status.children];
     take(document.querySelector('#commandbar .pager'), start);
     take($('#save-state'), middle);
+    middle.append(jumpControls);
     take($('#send-to-device'), end);
     take($('#enhance-toggle'), end);
     take($('#toggle-pages'), end);
@@ -2447,8 +2474,12 @@ function setLayout(useRibbon: boolean, remember: boolean) {
 function updateRibbon() {
   if (!ribbon) return;
   const root = ribbon.el;
-  root.querySelectorAll<HTMLButtonElement>('[data-command]').forEach((b) => {
+  root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-command]').forEach((b) => {
     const command = b.dataset.command as Command;
+    if (b instanceof HTMLInputElement && command === 'toggle-bookmark-scroll') {
+      b.checked = smoothBookmarkScrolling();
+      return;
+    }
     let disabled = !doc && !NO_DOC_NEEDED.has(command);
     if (command === 'undo') disabled = !doc?.canUndo;
     if (command === 'redo') disabled = !doc?.canRedo;
@@ -2570,7 +2601,8 @@ function showMenu(anchor: HTMLElement | null, items: (MenuItem | 'separator')[],
   menu.style.maxHeight = `${Math.max(120, upwards ? above : below)}px`;
   menu.style.top = upwards ? `${Math.max(8, r.top - 6 - menu.offsetHeight)}px` : `${r.bottom + 6}px`;
   anchor?.setAttribute('aria-expanded', 'true');
-  menu.querySelector<HTMLElement>('.menu-item')?.focus();
+  const selected = anchor === jumpPage ? items.findIndex(item => item !== 'separator' && item.checked) : 0;
+  menu.querySelectorAll<HTMLElement>('.menu-item')[Math.max(0, selected)]?.focus();
 }
 
 document.addEventListener('pointerdown', (e) => {
@@ -2598,7 +2630,8 @@ function menuFromTable(entries: MenuEntry[]): (MenuItem | 'separator')[] {
         hint: key ? displayShortcut(key, isMac) : undefined,
         checked: entry.command.startsWith('theme-') ? entry.command === `theme-${currentTheme}`
           : entry.command === 'toggle-autosave' ? autosave.enabled
-            : entry.command === 'toggle-ribbon' ? usingRibbon() : undefined,
+            : entry.command === 'toggle-bookmark-scroll' ? smoothBookmarkScrolling()
+              : entry.command === 'toggle-ribbon' ? usingRibbon() : undefined,
         disabled: (!doc && !NO_DOC_NEEDED.has(entry.command)) || (FORM_DATA.has(entry.command) && !xfaOf(doc)),
         command: entry.command,
         action: () => run(entry.command),
@@ -2633,6 +2666,22 @@ async function openMenu(): Promise<MenuItems> {
 }
 
 const menus: Record<string, () => MenuItems | Promise<MenuItems>> = {
+  'jump-history': () => {
+    if (!doc || !viewer.currentPageId) return [];
+    const { back, forward } = viewer.jumps.entries();
+    const pages = doc;
+    const locations = [...back, { id: viewer.currentPageId, down: 0 }, ...forward.slice().reverse()];
+    return locations.map(({ id, down }, index) => {
+      const delta = index - back.length;
+      return {
+        label: t('Page {n}', { n: pages.pageIndex(id) + 1 }),
+        hint: down > 0.01 ? `${Math.round(down * 100)}%` : undefined,
+        checked: delta === 0,
+        icon: delta ? (delta < 0 ? 'chevron-left' : 'chevron-right') : undefined,
+        action: () => viewer.jumps.move(delta),
+      };
+    });
+  },
   open: openMenu,
   autosave: () => [
     { label: t('Auto-save'), icon: 'refresh-cw', checked: autosave.enabled, command: 'toggle-autosave', action: () => run('toggle-autosave') },
@@ -2831,7 +2880,7 @@ const pageInput = $<HTMLInputElement>('#page-input');
 pageInput.addEventListener('change', () => {
   const n = Number(pageInput.value);
   const target = doc?.pages[n - 1];
-  if (target) viewer.scrollToPage(target.id);
+  if (target) viewer.jumpToPage(target.id);
   else updatePager();
   pageInput.blur();
 });
@@ -3238,7 +3287,8 @@ async function start() {
   setupRail();
   if (!isMobile() && !api.engine) {
     const layout = savedLayout();
-    setLayout(layout.ribbon, false);
+    // Remember the first-run ribbon before other preferences mark this as a returning profile.
+    setLayout(layout.ribbon, !layout.chosen && layout.ribbon);
     // someone who knows the classic layout hears about the ribbon once
     if (!layout.chosen && !layout.ribbon) {
       try { localStorage.setItem(LAYOUT_KEY, 'classic'); } catch { /* fine */ }

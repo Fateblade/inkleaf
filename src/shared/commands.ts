@@ -98,6 +98,7 @@ export const MENU: MenuSection[] = [
       'separator',
       { label: msg('Show or Hide Pages'), command: 'toggle-sidebar', key: 'Mod+B' },
       { label: msg('Show Bookmarks'), command: 'show-bookmarks' },
+      { label: msg('Smooth Bookmark Scrolling'), command: 'toggle-bookmark-scroll' },
       { label: msg('Show Comments'), command: 'show-comments' },
       { label: msg('Show or Hide Properties'), command: 'toggle-inspector', key: 'Mod+I' },
       { label: msg('Ribbon Toolbar'), command: 'toggle-ribbon' },

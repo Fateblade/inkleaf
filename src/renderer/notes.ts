@@ -167,7 +167,7 @@ export class CommentsPanel {
           ));
         item.addEventListener('click', () => {
           if (this.editor.tool !== 'select' && this.editor.tool !== 'note') this.editor.setTool('select');
-          this.viewer.scrollToPage(page.id, false);
+          this.viewer.jumpToPage(page.id, false);
           this.editor.select({ pageId: page.id, id: a.id });
         });
         items.push(item);
