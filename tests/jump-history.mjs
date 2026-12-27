@@ -25,6 +25,10 @@ try {
     await win.waitForFunction(n => document.querySelector('[data-menu="jump-history"]').textContent === `Page ${n}`, n);
   };
   await at(1);
+  const activeTool = () => win.locator('#viewport').getAttribute('data-tool');
+  assert.equal(await activeTool(), 'hand');
+  await win.keyboard.press('v');
+  assert.equal(await activeTool(), 'select');
   await win.click('.rb-tab[data-tab="view"]');
   const smooth = win.getByRole('checkbox', { name: 'Smooth bookmark scrolling' });
   assert.ok(await smooth.isChecked());
@@ -61,22 +65,29 @@ try {
   await at(1);
   await jump(2);
   assert.ok(await forward.isDisabled());
-  await win.waitForFunction(() => Math.abs(window.__inkleaf.viewer.readingPlace() - 1) < 0.01);
+  // The pager changes before smooth scrolling finishes. Wait for the destination
+  // before setting the exact offset that Back should restore.
+  await win.waitForFunction(() => window.__inkleaf.viewer.readingPlace() === 1);
   await win.evaluate(() => {
     const { viewer, getDoc } = window.__inkleaf;
     viewer.scrollToPage(getDoc().pages[1].id, false, 0.3);
   });
+  await win.waitForFunction(() => Math.abs(window.__inkleaf.viewer.readingPlace() - 1.3) < 0.01);
   await win.click('.thumb:nth-child(1) .thumb-frame');
-  await at(1);
+  await win.waitForFunction(() => window.__inkleaf.viewer.readingPlace() === 0);
   await back.click();
   await win.waitForFunction(() => Math.abs(window.__inkleaf.viewer.readingPlace() - 1.3) < 0.01);
   await win.evaluate(async file => window.__inkleaf.openFile(await window.inkleaf.openPath(file)), path.resolve('tests/fixtures/table.pdf'));
   await at(1);
+  assert.equal(await activeTool(), 'hand');
   assert.ok(await back.isDisabled() && await forward.isDisabled());
+  await win.keyboard.press('v');
+  assert.equal(await activeTool(), 'select');
   await win.locator('#tabs .tab-name', { hasText: 'sample' }).click();
   await at(2);
+  assert.equal(await activeTool(), 'hand');
   assert.ok(await forward.isEnabled());
-  console.log('PASS: checkbox, page turns, jump list, arrows, mouse navigation, branching, offsets and tab isolation');
+  console.log('PASS: default Pan, Select shortcut, checkbox, page turns, jump list, arrows, mouse navigation, branching, offsets and tab isolation');
 } finally {
   await app.close();
   rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
